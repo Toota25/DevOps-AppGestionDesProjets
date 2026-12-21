@@ -1,0 +1,54 @@
+services:
+
+  # Base de donnees MySQL
+  mysql-db:
+    image: mysql:8
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    volumes:
+      - mysql-data:/var/lib/mysql          # volume persistant
+    networks:
+      - devops-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Backend Spring Boot
+  backend:
+    build: ./backend
+    image: ayetallah/devops-backend:latest
+    container_name: backend
+    depends_on:
+      mysql-db:
+        condition: service_healthy        # demarre apres la base de donnees
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/test_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8080:8080"
+    networks:
+      - devops-net
+
+  # Frontend Angular (servi par Nginx)
+  frontend:
+    build: ./frontend
+    image: ayetallah/devops-frontend:latest
+    container_name: frontend
+    depends_on:
+      - backend                           # demarre apres le backend
+    ports:
+      - "4200:80"
+    networks:
+      - devops-net
+
+volumes:
+  mysql-data:
+
+networks:
+  devops-net:
+    driver: bridge
